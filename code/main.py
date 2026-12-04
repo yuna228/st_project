@@ -9,54 +9,141 @@ import altair as alt
 st.set_page_config(page_title="학원가 인프라와 중학교 학업성취도 상관분석", layout="wide")
 
 # ---------------------------------------------------------
-# 시작 화면(Landing Page) 상태 관리
+# 게임 상태(Session State) 초기화
 # ---------------------------------------------------------
 if "started" not in st.session_state:
     st.session_state["started"] = False
+if "just_started" not in st.session_state:
+    st.session_state["just_started"] = False
+if "cleared_stages" not in st.session_state:
+    st.session_state["cleared_stages"] = set()
 
+# ---------------------------------------------------------
+# 시작 화면 (RPG 게임 타이틀 스크린)
+# ---------------------------------------------------------
 if not st.session_state["started"]:
-    st.markdown("<br><br><br>", unsafe_allow_html=True)
-    _, center_col, _ = st.columns([1, 2.2, 1])
+    st.markdown(
+        """
+        <style>
+        .game-box {
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 60%, #312e81 100%);
+            border: 3px solid #38bdf8;
+            border-radius: 22px;
+            padding: 46px 32px;
+            text-align: center;
+            box-shadow: 0 0 30px rgba(56, 189, 248, 0.35);
+            color: #f8fafc;
+        }
+        .quest-badge {
+            display: inline-block;
+            background-color: #f59e0b;
+            color: #0f172a;
+            font-weight: 800;
+            font-size: 13px;
+            padding: 5px 14px;
+            border-radius: 999px;
+            letter-spacing: 1px;
+            margin-bottom: 16px;
+        }
+        .game-title {
+            font-size: 34px;
+            font-weight: 900;
+            line-height: 1.35;
+            margin-bottom: 14px;
+            color: #ffffff;
+            text-shadow: 0 2px 10px rgba(56, 189, 248, 0.5);
+        }
+        .game-sub {
+            font-size: 16px;
+            color: #cbd5e1;
+            margin-bottom: 24px;
+        }
+        .party-card {
+            background-color: rgba(15, 23, 42, 0.75);
+            border: 1px solid #475569;
+            border-radius: 14px;
+            padding: 16px;
+            font-size: 14px;
+            color: #e2e8f0;
+            text-align: left;
+            line-height: 1.7;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    st.markdown("<br>", unsafe_allow_html=True)
+    _, center_col, _ = st.columns([1, 2.3, 1])
 
     with center_col:
         st.markdown(
             """
-            <div style="
-                text-align: center;
-                padding: 50px 30px;
-                border-radius: 18px;
-                background-color: #f8fafc;
-                border: 2px solid #e2e8f0;
-                box-shadow: 0 4px 14px rgba(0, 0, 0, 0.05);
-            ">
-                <p style="font-size: 16px; color: #64748b; margin-bottom: 10px;">📊 데이터 과학 탐구 프로젝트</p>
-                <h1 style="font-size: 32px; color: #0f172a; margin-bottom: 16px; line-height: 1.4;">
-                    다인과 유나의 데이터 과학<br>수행평가에 어서오세요
-                </h1>
-                <p style="font-size: 16px; color: #475569; margin-bottom: 0;">
-                    학원가 인프라 및 인구 변화에 따른 중학교 학업성취도 상관분석<br>
-                    (안양 평촌중학교 vs 평택 용이중학교)
-                </p>
+            <div class="game-box">
+                <div class="quest-badge">🎮 DATA SCIENCE QUEST · STAGE 0</div>
+                <div class="game-title">
+                    다인과 유나의 데이터 과학<br>수행평가에 어서오세요!
+                </div>
+                <div class="game-sub">
+                    학원가 인프라 & 인구 변화로 중학교 성적의 비밀을 파헤쳐라!
+                </div>
+                <div class="party-card">
+                    🧙‍♀️ <b>플레이어 파티:</b> 데이터 탐험가 다인 & 유나<br>
+                    🗺️ <b>탐험 맵:</b> 안양 평촌학원가(평촌중) VS 평택 용이동(용이중)<br>
+                    🎯 <b>메인 퀘스트:</b> 6개의 데이터 스테이지를 탐험하고 핵심 가설 검증하기!
+                </div>
             </div>
             """,
             unsafe_allow_html=True,
         )
         st.markdown("<br>", unsafe_allow_html=True)
 
-        _, btn_col, _ = st.columns([1, 1.5, 1])
+        _, btn_col, _ = st.columns([1, 1.6, 1])
         with btn_col:
-            if st.button("🚀 START", use_container_width=True, type="primary"):
+            if st.button("▶ GAME START (탐험 시작하기)", use_container_width=True, type="primary"):
                 st.session_state["started"] = True
+                st.session_state["just_started"] = True
                 st.rerun()
 
     st.stop()
 
+if st.session_state["just_started"]:
+    st.balloons()
+    st.session_state["just_started"] = False
+
 # ---------------------------------------------------------
-# 본문 대시보드 시작
+# 상단 게임 HUD (플레이어 상태바 & 탐험 진행률)
+# ---------------------------------------------------------
+total_stages = 6
+cleared_count = len(st.session_state["cleared_stages"])
+exp_points = cleared_count * 20
+progress_ratio = cleared_count / total_stages
+
+if cleared_count == 0:
+    rank_title = "🌱 견습 데이터 탐험가"
+elif cleared_count < 3:
+    rank_title = "🧭 초급 데이터 분석가"
+elif cleared_count < 6:
+    rank_title = "⚔️ 숙련 데이터 전략가"
+else:
+    rank_title = "🏆 마스터 데이터 탐험가 (ALL CLEAR!)"
+
+hud_col1, hud_col2, hud_col3 = st.columns([2, 1.2, 1.5])
+with hud_col1:
+    st.markdown(f"**🎮 PLAYER:** 다인 & 유나 &nbsp;|&nbsp; **칭호:** {rank_title}")
+with hud_col2:
+    st.markdown(f"**✨ EXP:** `{exp_points} / 120 XP`")
+with hud_col3:
+    st.progress(progress_ratio, text=f"스테이지 클리어: {cleared_count} / {total_stages}")
+
+st.divider()
+
+# ---------------------------------------------------------
+# 본문 대시보드 헤더
 # ---------------------------------------------------------
 st.title("🏫 학원가 수 및 인구 변화에 따른 중학교 학업성취도 변천사 분석")
-st.markdown("**팀 질문(Research Question):** *“지역 내 사설학원 수가 증가하면 인근 중학교의 학업성취도(평균 점수 및 A등급 비율)도 비례하여 상승하는가?”*")
-st.caption("비교 대상: 안양시 평촌학원가(평촌중학교) vs 평택시 용이동(용이중학교) | 출처: 경기데이터드림 · 학교알리미 · 행정안전부/지자체 인구통계")
+st.markdown("**🎯 메인 퀘스트 질문:** *“지역 내 사설학원 수가 증가하면 인근 중학교의 학업성취도(평균 점수 및 A등급 비율)도 비례하여 상승하는가?”*")
+st.caption("비교 맵: 안양시 평촌학원가(평촌중학교) vs 평택시 용이동(용이중학교) | 출처: 경기데이터드림 · 학교알리미 · 행정안전부/지자체 인구통계")
 
 # ---------------------------------------------------------
 # 2. 원본 데이터 구성 (인구수 반영 + 결측치/이상치 포함) 및 전처리
@@ -91,15 +178,33 @@ raw_data = pd.DataFrame({
     "E등급_비율(%)": [2.8, 2.4, 2.1, 5.4, 4.8, 4.1, 4.5, 2.0],
 })
 
-# 사이드바: 경기데이터드림 & 학교알리미 CSV 직접 반영
+# 사이드바: 게임 미션 체크리스트 + CSV 업로드 + 타이틀 복귀
 with st.sidebar:
-    st.header("📂 공공데이터 CSV 직접 반영")
-    st.caption("경기데이터드림(`학원현황.csv`)과 학교알리미(`교과별 학업성취사항.csv`)를 업로드하면 2026년 수치가 자동 갱신됩니다.")
+    st.header("🗺️ 스테이지 퀘스트 현황")
+    stage_names = {
+        1: "STAGE 1. 평촌중 분석",
+        2: "STAGE 2. 용이중 분석",
+        3: "STAGE 3. 두 지역 비교",
+        4: "STAGE 4. 핵심 결론 도출",
+        5: "STAGE 5. 데이터 정제",
+        6: "FINAL. 한계점 & 메모장",
+    }
+    for num, label in stage_names.items():
+        icon = "✅" if num in st.session_state["cleared_stages"] else "⬜"
+        st.write(f"{icon} {label}")
+
+    if st.button("⚡ 모든 스테이지 클리어 표시", use_container_width=True):
+        st.session_state["cleared_stages"] = {1, 2, 3, 4, 5, 6}
+        st.rerun()
+
+    st.divider()
+    st.header("📂 아이템 장착 (공공데이터 CSV)")
+    st.caption("`학원현황.csv`와 `교과별 학업성취사항.csv`를 업로드하면 2026년 수치가 자동 갱신됩니다.")
     academy_file = st.file_uploader("1) 경기데이터드림 학원현황.csv", type=["csv"])
     school_file = st.file_uploader("2) 학교알리미 교과별 학업성취사항.csv", type=["csv"])
 
     st.divider()
-    if st.button("🏠 처음 화면으로 돌아가기", use_container_width=True):
+    if st.button("🏠 타이틀 화면으로 돌아가기", use_container_width=True):
         st.session_state["started"] = False
         st.rerun()
 
@@ -119,7 +224,7 @@ if academy_file is not None:
             yi_cnt = len(adf[(adf["시군명"] == "평택시") & (addr_col.str.contains("용이동", na=False))])
             raw_data.loc[(raw_data["지역"] == "안양 평촌") & (raw_data["연도"] == 2026), "학원수"] = pc_cnt
             raw_data.loc[(raw_data["지역"] == "평택 용이동") & (raw_data["연도"] == 2026), "학원수"] = yi_cnt
-            st.sidebar.success(f"학원 수 반영 완료 (평촌 {pc_cnt}곳 / 용이동 {yi_cnt}곳)")
+            st.sidebar.success(f"아이템 적용 완료! (평촌 {pc_cnt}곳 / 용이동 {yi_cnt}곳)")
         else:
             st.sidebar.error("CSV 파일에 '시군명' 또는 '소재지지번주소' 컬럼이 없습니다.")
     except Exception as e:
@@ -135,7 +240,7 @@ if school_file is not None:
                     raw_data.loc[(raw_data["학교명"] == school_name) & (raw_data["연도"] == 2026), "국영수_평균점수"] = round(sub["평균"].mean(), 1)
                     if "성취도A비율" in sub.columns:
                         raw_data.loc[(raw_data["학교명"] == school_name) & (raw_data["연도"] == 2026), "A등급_비율(%)"] = round(sub["성취도A비율"].mean(), 1)
-            st.sidebar.success("평촌중·용이중 학업성취도 반영 완료!")
+            st.sidebar.success("평촌중·용이중 학업성취도 적용 완료!")
         else:
             st.sidebar.error("CSV 파일에 '학교명' 컬럼이 없습니다.")
     except Exception as e:
@@ -158,16 +263,28 @@ pc_df = clean_df[clean_df["지역"] == "안양 평촌"].sort_values("연도")
 yi_df = clean_df[clean_df["지역"] == "평택 용이동"].sort_values("연도")
 
 # ---------------------------------------------------------
-# 3. 6개 페이지(탭) 섹션 구성
+# 3. 6개 게임 스테이지(탭) 구성
 # ---------------------------------------------------------
 tab1, tab2, tab3, tab4, tab5, tab6 = st.tabs([
-    "1️⃣ 평촌중학교 (안양 평촌)",
-    "2️⃣ 용이중학교 (평택 용이동)",
-    "3️⃣ 학원수·인구 대비 성취도 비교",
-    "4️⃣ 데이터 해석 및 질문 연결",
-    "5️⃣ 데이터 개요 & 결측·이상치",
-    "6️⃣ 연구 한계점 및 후속 과제"
+    "⚔️ STAGE 1: 평촌중학교 (안양 평촌)",
+    "🛡️ STAGE 2: 용이중학교 (평택 용이동)",
+    "📊 STAGE 3: 학원수·인구 비교 대결",
+    "💡 STAGE 4: 단서 해석 & 퀘스트 정답",
+    "🧹 STAGE 5: 결측·이상치 몬스터 소탕",
+    "👑 FINAL STAGE: 한계점 & 보물 메모장"
 ])
+
+def stage_clear_button(stage_num, mission_text):
+    col_m1, col_m2 = st.columns([3.5, 1])
+    with col_m1:
+        st.success(f"🎯 **스테이지 미션:** {mission_text}")
+    with col_m2:
+        if stage_num in st.session_state["cleared_stages"]:
+            st.button(f"✅ STAGE {stage_num} 완료 (+20 XP)", key=f"done_{stage_num}", disabled=True, use_container_width=True)
+        else:
+            if st.button(f"🏅 STAGE {stage_num} 클리어!", key=f"clear_{stage_num}", type="primary", use_container_width=True):
+                st.session_state["cleared_stages"].add(stage_num)
+                st.rerun()
 
 def render_school_tab(region_label, dong_label, school_label, df_sub, subject_df, bar_color):
     latest = df_sub.iloc[-1]
@@ -272,9 +389,10 @@ def render_school_tab(region_label, dong_label, school_label, df_sub, subject_df
     )
 
 # ---------------------------------------------------------
-# 1페이지: 안양 평촌 & 평촌중학교
+# STAGE 1: 안양 평촌 & 평촌중학교
 # ---------------------------------------------------------
 with tab1:
+    stage_clear_button(1, "전통 학군지 안양 평촌학원가와 평촌중학교의 회귀 분석 데이터를 확인하세요!")
     pc_subjects = pd.DataFrame({
         "과목": ["국어", "영어", "수학"],
         "A등급 (90점 이상)": [48.5, 54.2, 47.6],
@@ -295,9 +413,10 @@ with tab1:
     """)
 
 # ---------------------------------------------------------
-# 2페이지: 평택 용이동 & 용이중학교
+# STAGE 2: 평택 용이동 & 용이중학교
 # ---------------------------------------------------------
 with tab2:
+    stage_clear_button(2, "신흥 주거지 평택 용이동과 용이중학교의 학원가 성장 데이터를 확인하세요!")
     yi_subjects = pd.DataFrame({
         "과목": ["국어", "영어", "수학"],
         "A등급 (90점 이상)": [37.5, 38.2, 33.5],
@@ -318,9 +437,10 @@ with tab2:
     """)
 
 # ---------------------------------------------------------
-# 3페이지: 학원 수 및 인구 대비 국·영·수 평균 점수 상관관계
+# STAGE 3: 학원 수 및 인구 대비 국·영·수 평균 점수 상관관계
 # ---------------------------------------------------------
 with tab3:
+    stage_clear_button(3, "두 지역의 학원 밀집도와 성취도 격차를 비교 그래프에서 확인하세요!")
     st.subheader("📈 학원 수 대비 국·영·수 평균 점수 상관관계 산점도")
     color_scale = alt.Scale(domain=["안양 평촌", "평택 용이동"], range=["#f59e0b", "#10b981"])
 
@@ -374,9 +494,10 @@ with tab3:
     st.dataframe(pop_detail_df, use_container_width=True, hide_index=True)
 
 # ---------------------------------------------------------
-# 4페이지: 데이터 해석 및 팀 질문 연결
+# STAGE 4: 데이터 해석 및 팀 질문 연결
 # ---------------------------------------------------------
 with tab4:
+    stage_clear_button(4, "데이터에서 찾은 핵심 단서와 팀 질문의 최종 결론을 확인하세요!")
     st.subheader("1️⃣ 지역별 인구 및 학원가 성장 배경 요약")
     col_p1, col_p2 = st.columns(2)
     with col_p1:
@@ -414,9 +535,10 @@ with tab4:
     """)
 
 # ---------------------------------------------------------
-# 5페이지: 데이터 개요 및 결측치·이상치 처리 기준
+# STAGE 5: 데이터 개요 및 결측치·이상치 처리 기준
 # ---------------------------------------------------------
 with tab5:
+    stage_clear_button(5, "결측치와 이상치(오류 데이터)를 어떻게 정제했는지 확인하세요!")
     st.subheader("1️⃣ 데이터 개요 (행·열 수, 자료형, 빈 값)")
     c_info1, c_info2, c_info3 = st.columns(3)
     c_info1.metric("전처리 전 행(Row) × 열(Column)", f"{raw_data.shape[0]}행 × {raw_data.shape[1]}열")
@@ -441,9 +563,10 @@ with tab5:
     """)
 
 # ---------------------------------------------------------
-# 6페이지: 연구 한계점 및 후속 과제 + 영구 저장 메모장
+# FINAL STAGE: 연구 한계점 및 후속 과제 + 영구 저장 메모장
 # ---------------------------------------------------------
 with tab6:
+    stage_clear_button(6, "최종 보스 스테이지! 연구의 한계점을 점검하고 탐험 일지(메모)를 기록하세요!")
     st.header("⚠️ 본 연구의 한계점 및 데이터 치우침(Bias) 고찰")
     st.caption("공공데이터 기반 회귀·상관 분석 과정에서 확인된 구조적 제약과 향후 보완 방향입니다.")
 
@@ -498,7 +621,7 @@ with tab6:
     # 영구 저장 및 수정 가능한 메모 칸 (team_memo.json 파일 연동)
     # ---------------------------------------------------------
     st.divider()
-    st.subheader("📝 직접 작성하는 한계점 · 발표 메모장 (영구 저장 & 수정 가능)")
+    st.subheader("📝 탐험 일지 · 발표 메모장 (영구 저장 & 수정 가능)")
     st.caption("아래 칸에 내용을 적고 '💾 저장하기'를 누르면 창을 닫았다 다시 열어도 그대로 유지됩니다. 언제든 고쳐서 다시 저장하거나 지울 수 있습니다.")
 
     MEMO_FILE = "team_memo.json"
@@ -567,4 +690,4 @@ with tab6:
 
     if saved_data.get("updated_at"):
         st.caption(f"마지막 저장 시각: {saved_data['updated_at']}")
-        
+
