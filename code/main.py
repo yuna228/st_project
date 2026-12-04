@@ -1,5 +1,6 @@
 import os
 import json
+from datetime import datetime
 import streamlit as st
 import pandas as pd
 import altair as alt
@@ -8,7 +9,7 @@ import altair as alt
 st.set_page_config(page_title="학원가 인프라와 중학교 학업성취도 상관분석", layout="wide")
 
 # ---------------------------------------------------------
-# [추가] 시작 화면(Landing Page) 상태 관리
+# 시작 화면(Landing Page) 상태 관리
 # ---------------------------------------------------------
 if "started" not in st.session_state:
     st.session_state["started"] = False
@@ -48,7 +49,7 @@ if not st.session_state["started"]:
                 st.session_state["started"] = True
                 st.rerun()
 
-    st.stop()  # START 버튼을 누르기 전까지 아래 본문 코드를 실행하지 않음
+    st.stop()
 
 # ---------------------------------------------------------
 # 본문 대시보드 시작
@@ -181,7 +182,6 @@ def render_school_tab(region_label, dong_label, school_label, df_sub, subject_df
 
     st.divider()
 
-    # 회귀 분석 방법 및 선택 이유 + 2024 → 2025 → 2026 순서로 정렬되는 회귀 분석 그래프
     st.subheader(f"📐 {school_label} 회귀 분석: 학원 수(원인)와 학업 성취도(결과)")
     st.info(
         "**사용한 방법 : 회귀**\n"
@@ -190,7 +190,6 @@ def render_school_tab(region_label, dong_label, school_label, df_sub, subject_df
 
     reg_col1, reg_col2 = st.columns(2)
 
-    # 회귀 그래프 1: 등록 학원 수(2024 → 2025 → 2026 순서) -> 성취도 A등급 비율(%)
     with reg_col1:
         base_reg_a = alt.Chart(df_sub).encode(
             x=alt.X("학원수:Q", title="등록 학원 수 (개소) [2024 → 2025 → 2026]", scale=alt.Scale(zero=False, padding=25)),
@@ -203,15 +202,12 @@ def render_school_tab(region_label, dong_label, school_label, df_sub, subject_df
             color="#ef4444", strokeDash=[6, 4], strokeWidth=2.5
         )
         r_a = df_sub["학원수"].corr(df_sub["A등급_비율(%)"])
-        st.altair_chart(
-            (pts_a + line_a + txt_a).properties(
-                title=f"회귀분석 ① 학원 수 → A등급 비율 (R² = {r_a**2:.3f})",
-                height=320,
-            ),
-            use_container_width=True,
+        chart_reg_a = (pts_a + line_a + txt_a).properties(
+            title=f"회귀분석 ① 학원 수 → A등급 비율 (R² = {r_a**2:.3f})",
+            height=320,
         )
+        st.altair_chart(chart_reg_a, use_container_width=True)
 
-    # 회귀 그래프 2: 등록 학원 수(2024 → 2025 → 2026 순서) -> 국·영·수 평균점수(점)
     with reg_col2:
         base_reg_avg = alt.Chart(df_sub).encode(
             x=alt.X("학원수:Q", title="등록 학원 수 (개소) [2024 → 2025 → 2026]", scale=alt.Scale(zero=False, padding=25)),
@@ -224,13 +220,11 @@ def render_school_tab(region_label, dong_label, school_label, df_sub, subject_df
             color="#ef4444", strokeDash=[6, 4], strokeWidth=2.5
         )
         r_avg = df_sub["학원수"].corr(df_sub["국영수_평균점수"])
-        st.altair_chart(
-            (pts_avg + line_avg + txt_avg).properties(
-                title=f"회귀분석 ② 학원 수 → 국·영·수 평균점수 (R² = {r_avg**2:.3f})",
-                height=320,
-            ),
-            use_container_width=True,
+        chart_reg_avg = (pts_avg + line_avg + txt_avg).properties(
+            title=f"회귀분석 ② 학원 수 → 국·영·수 평균점수 (R² = {r_avg**2:.3f})",
+            height=320,
         )
+        st.altair_chart(chart_reg_avg, use_container_width=True)
 
     st.divider()
     col_l, col_r = st.columns(2)
@@ -373,5 +367,204 @@ with tab3:
             )
             .properties(title="차트 5. 행정동 인구 1만 명당 학원 밀집도 비교", height=320)
         )
-        st.altair_chart(
-            
+        st.altair_chart(density_bar, use_container_width=True)
+
+    st.divider()
+    st.subheader("👥 참고: 안양시 동안구 평촌동 vs 평택시 용이동 시점별 인구수 변화")
+    st.dataframe(pop_detail_df, use_container_width=True, hide_index=True)
+
+# ---------------------------------------------------------
+# 4페이지: 데이터 해석 및 팀 질문 연결
+# ---------------------------------------------------------
+with tab4:
+    st.subheader("1️⃣ 지역별 인구 및 학원가 성장 배경 요약")
+    col_p1, col_p2 = st.columns(2)
+    with col_p1:
+        st.markdown("""
+        **① 경기도 안양시 동안구 평촌동 (전통 학군지 · 클러스터형)**
+- **전체 인구 추이:** 2025년 12월 **14,872명** → 2026년 8월 **14,715명** → 2026년 10월 **14,670명**
+- **인구 특징:** 1기 신도시 구축 아파트 단지 비중이 높아 전체 인구가 매월 소폭 감소하는 흐름을 보입니다.
+- **학원가 성장 요인:**
+  1. **강력한 집적 효과:** 수도권 남부(안양·과천·의왕·군포) 학생이 모이는 광역 거점으로 신규 학원이 지속 진입합니다.
+  2. **우수한 중등 학군:** 귀인중·평촌중·범계중 등 특목·자사고 진학 실적이 뛰어난 학군 수요가 탄탄합니다.
+  3. **주거 환경 시너지:** 1기 신도시 재건축·리모델링 추진과 인근 신규 아파트 입주로 젊은 학부모 유입이 이어집니다.
+        """)
+    with col_p2:
+        st.markdown("""
+        **② 경기도 평택시 용이동 (신흥 주거지 · 인구유입형)**
+- **전체 인구 추이:** 2025년 6월 **25,492명** → 2026년 10월 **25,453명**
+- **인구 특징:** 30~40대 젊은 부부 비중이 높고 약 2만 5천 명대의 큰 인구 규모를 안정적으로 유지하고 있습니다.
+- **학원가 성장 요인:**
+  1. **학령인구 증가:** 택지 개발과 산업단지 조성으로 유아 및 초·중등 학원 수요가 급증했습니다.
+  2. **대단지·상업시설 결합:** e편한세상·푸르지오 등 대단지 아파트 앞 신축 상가에 학원이 빠르게 입점하고 있습니다.
+  3. **프랜차이즈 분원 확장:** 대치·분당 등 검증된 대형 학원 브랜드들이 용이동 및 인접 소사벌·비전동으로 확장 중입니다.
+        """)
+
+    st.divider()
+    st.subheader("2️⃣ 그래프 인사이트 및 팀 질문 연결")
+    st.markdown("""
+- **📊 그래프에서 찾아낸 근거 수치:**
+  - **평택 용이동(용이중):** 2024년~2026년 사이 인구는 약 2만 5천 명대(**2025년 6월 25,492명 → 2026년 10월 25,453명**)를 유지하며 학원 수가 **132곳 → 148곳(+16곳, +12.1%)**으로 증가했고, 용이중학교의 성취도 A등급 비율은 **31.2% → 36.4%(+5.2%p)**, 국·영·수 평균 점수는 **76.8점 → 79.5점(+2.7점)** 상승했습니다.
+  - **안양 평촌(평촌중):** 평촌동은 1기 신도시 구축 단지 특성상 인구가 **14,872명(2025.12) → 14,715명(2026.08) → 14,670명(2026.10)**으로 매월 소폭 감소하는 추세에도 불구하고, 학원 수는 **485곳 → 498곳(+13곳, +2.7%)**으로 늘었고 평촌중학교 A등급 비율은 **46.5% → 50.1%(+3.6%p)**, 평균 점수는 **84.2점 → 86.0점(+1.8점)**을 기록했습니다.
+- **🔗 팀 질문과의 연결:**
+  - 두 지역 모두 학원 수가 늘어나면서 인근 중학교의 상위권(A등급) 비율과 평균 점수가 동반 상승하는 양(+)의 방향성을 보였습니다. 특히 신흥 학원가인 용이동은 학원 증가율(+12.1%)이 높은 만큼 A등급 비율 상승 폭(+5.2%p)도 평촌(+3.6%p)보다 가팔랐습니다.
+- **🤔 예상과 다른 점 & 다음 분석에서 확인할 점:**
+  - **예상과 다른 점 (상반된 성장 동력):** 용이동은 **신도시 인구·학령인구 유입**을 바탕으로 학원가가 커진 반면, 평촌동은 **행정동 전체 인구가 소폭 감소함에도 광역 클러스터 효과(과천·의왕·군포 유입)** 덕분에 학원 수가 오히려 증가했습니다. 또한 인구 1만 명당 학원 밀집도는 평촌동(339.5곳)이 용이동(58.1곳)보다 약 5.8배 높지만, 성적(A등급 비율) 격차는 1.38배(50.1% vs 36.4%)로 학원 밀집도 배수만큼 성적 차이가 벌어지지는 않았습니다.
+  - **다음 분석에서 확인할 점:** 용이동 학생들의 인접 상권(소사벌·비전동 프랜차이즈 학원) 이용 비율과 평촌학원가의 타 지역 유입 학생 비율을 통제 변수로 추가하여 정확한 학습 효과를 검증할 필요가 있습니다.
+    """)
+
+# ---------------------------------------------------------
+# 5페이지: 데이터 개요 및 결측치·이상치 처리 기준
+# ---------------------------------------------------------
+with tab5:
+    st.subheader("1️⃣ 데이터 개요 (행·열 수, 자료형, 빈 값)")
+    c_info1, c_info2, c_info3 = st.columns(3)
+    c_info1.metric("전처리 전 행(Row) × 열(Column)", f"{raw_data.shape[0]}행 × {raw_data.shape[1]}열")
+    c_info2.metric("전처리 후 유효 데이터", f"{clean_df.shape[0]}행 × {clean_df.shape[1]}열", f"-{before_rows - after_rows}행 제거(결측·이상치)")
+    c_info3.metric("전처리 전 총 빈 값(Null) 수", f"{int(raw_data.isna().sum().sum())}개", "정제 후 0개")
+
+    overview_df = pd.DataFrame({
+        "컬럼명": raw_data.columns,
+        "자료형(dtype)": [str(t) for t in raw_data.dtypes],
+        "정제 전 빈 값(개)": raw_data.isna().sum().values,
+        "정제 후 빈 값(개)": clean_df[raw_data.columns].isna().sum().values,
+    })
+    st.dataframe(overview_df, hide_index=True, use_container_width=True)
+
+    st.divider()
+    st.subheader("2️⃣ 결측치·이상치 구분 처리 기준 및 전처리 전후 변화")
+    st.markdown("""
+    | 구분 | 판별 기준 | 처리 방법 | 처리 전후 행 수 변화 |
+    | :--- | :--- | :--- | :--- |
+    | **결측치(Missing Value)** | 핵심 식별자(`학교명`) 또는 분석 지표(`학원수`, `A등급_비율(%)`)가 `NaN/None`인 행 | 통계 왜곡을 막기 위해 평균 대치 대신 **해당 행 삭제(`dropna`)** | `8행` → `7행` (-1행) |
+    | **이상치(Outlier)** | 행정동 단위 학원 수가 `2,000곳`을 초과하거나, 시험 평균 점수가 `0~100점` 범위를 벗어난 행 | 입력 오류로 판단하여 **정상 범위 필터링으로 제거** | `7행` → `6행` (-1행) |
+    """)
+
+# ---------------------------------------------------------
+# 6페이지: 연구 한계점 및 후속 과제 + 영구 저장 메모장
+# ---------------------------------------------------------
+with tab6:
+    st.header("⚠️ 본 연구의 한계점 및 데이터 치우침(Bias) 고찰")
+    st.caption("공공데이터 기반 회귀·상관 분석 과정에서 확인된 구조적 제약과 향후 보완 방향입니다.")
+
+    lim_col1, lim_col2 = st.columns(2)
+
+    with lim_col1:
+        st.subheader("1️⃣ 통계 및 분석 방법론의 한계")
+        st.warning("""
+        **① 시계열 표본 수 부족 (2024~2026년, 3개년 데이터)**
+- 학교알리미 및 지자체 공개 시점이 최근 3개년(학교별 3개 관측치)에 한정되어 있어, 단순 선형 회귀선의 기울기와 결정계수($R^2$)를 장기적 추세로 일반화하기에는 표본 크기가 작습니다.
+- 특히 평촌동은 2025년 일시적 전입 증가로 인해 학원 밀집도(인구 1만 명당 학원 수)가 출렁이면서 회귀 설명력($R^2 = 0.173$)이 낮게 나타나는 한계가 있습니다.
+
+        **② 상관관계와 인과관계의 구분 (교란 변수 미통제)**
+- 회귀 분석에서 학원 밀집도와 성취도 간 양(+)의 방향성이 확인되었으나, **학부모의 사회경제적 지위(가구 소득·교육열), 학생의 자기주도학습 시간, 학교별 지필평가 출제 난이도 차이** 등 핵심 교란 변수(Confounding Variables)가 통제되지 않아 순수한 '학원 효과'만을 분리해 내기 어렵습니다.
+
+        **③ 학원의 양적 '개수' 중심 집계**
+- 수강생 수백 명 규모의 대형 입시 단과학원과 정원 10명 내외의 소규모 피아노·미술 교습소를 모두 동일한 '1곳'으로 계산하여, 실제 교과 학습 투입량(강사 수·강의 시수)을 정확히 반영하지 못했습니다.
+        """)
+
+    with lim_col2:
+        st.subheader("2️⃣ 데이터 수집 및 공간적 치우침(Bias)")
+        st.error("""
+        **① 행정구역 경계로 인한 공간적 통학권 괴리**
+- **안양 평촌학원가:** 행정구역상 평촌동·귀인동에 위치하지만 실제로는 안양시 전역은 물론 과천·의왕·군포 등 수도권 남부 학생들이 광역으로 유입됩니다. 따라서 평촌동 주민등록 인구만을 분모로 삼은 '인구 1만 명당 학원 수'는 실제 이용자 대비 과대 계산될 수 있습니다.
+- **평택 용이동:** 신도시 학원가가 형성 중이나, 중학생 심화 입시 학원의 경우 용이동 학생들이 인접한 **소사벌지구(비전동·죽백동)** 상권으로 이동해 수강하는 비율이 높아 단일 행정동 기준 집계 시 실제 사교육 참여도가 과소추정됩니다.
+
+        **② 휴원·폐업 및 개인과외교습자 누락**
+- 경기데이터드림 '학원현황' 데이터는 정상 등록된 학원·교습소 위주이므로, 신고제인 **개인과외교습자**나 온라인 인강 학습 비중이 반영되지 않아 사교육 전체 규모를 포괄하지 못하는 편향이 존재합니다.
+        """)
+
+    st.divider()
+    st.subheader("3️⃣ 한계점 보완을 위한 후속 연구 계획")
+
+    roadmap_df = pd.DataFrame({
+        "구분": ["데이터 확장", "공간 범위 보정", "교란 변수 통제", "질적 지표 반영"],
+        "현재 연구의 한계": [
+            "2024~2026년 3개년, 2개 학교 비교",
+            "단일 행정동(평촌동·용이동) 주소 기준 필터링",
+            "학원 밀집도 단일 독립변수만 사용한 단순 회귀",
+            "전체 등록 학원 수(개수) 단순 합산"
+        ],
+        "후속 연구 보완 방안": [
+            "최근 10개년 장기 시계열 및 경기도 내 31개 시·군 전체 중학교로 표본 확대",
+            "GIS 반경(학교 중심 2km·5km 생활권) 기반 학원 밀집도 재산출",
+            "가구 소득·교원 1인당 학생 수·학교 예산을 추가한 다중회귀분석 수행",
+            "교습과정별(입시·보습 vs 예체능) 분리 및 학원 일시수용능력(정원) 가중치 적용"
+        ]
+    })
+    st.dataframe(roadmap_df, use_container_width=True, hide_index=True)
+
+    # ---------------------------------------------------------
+    # 영구 저장 및 수정 가능한 메모 칸 (team_memo.json 파일 연동)
+    # ---------------------------------------------------------
+    st.divider()
+    st.subheader("📝 직접 작성하는 한계점 · 발표 메모장 (영구 저장 & 수정 가능)")
+    st.caption("아래 칸에 내용을 적고 '💾 저장하기'를 누르면 창을 닫았다 다시 열어도 그대로 유지됩니다. 언제든 고쳐서 다시 저장하거나 지울 수 있습니다.")
+
+    MEMO_FILE = "team_memo.json"
+
+    def load_saved_memo():
+        if os.path.exists(MEMO_FILE):
+            try:
+                with open(MEMO_FILE, "r", encoding="utf-8") as f:
+                    return json.load(f)
+            except Exception:
+                return {"title": "", "content": "", "updated_at": ""}
+        return {"title": "", "content": "", "updated_at": ""}
+
+    def save_memo_to_file(title_text, content_text):
+        payload = {
+            "title": title_text,
+            "content": content_text,
+            "updated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        }
+        with open(MEMO_FILE, "w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False, indent=2)
+        return payload
+
+    saved_data = load_saved_memo()
+
+    if "memo_title_input" not in st.session_state:
+        st.session_state["memo_title_input"] = saved_data.get("title", "")
+    if "memo_content_input" not in st.session_state:
+        st.session_state["memo_content_input"] = saved_data.get("content", "")
+
+    memo_title = st.text_input(
+        "제목 (선택)",
+        key="memo_title_input",
+        placeholder="예: 우리 팀이 추가로 발견한 한계점 및 발표 대본 메모"
+    )
+
+    memo_content = st.text_area(
+        "내용 입력 (자유롭게 작성하고 수정할 수 있습니다)",
+        key="memo_content_input",
+        height=220,
+        placeholder="여기에 직접 찾은 한계점, 선생님 질문 답변, 느낀 점 등을 적어주세요..."
+    )
+
+    btn_col1, btn_col2, btn_col3 = st.columns([1.2, 1.2, 2])
+    with btn_col1:
+        if st.button("💾 저장하기 (영구 보관)", use_container_width=True, type="primary"):
+            result = save_memo_to_file(memo_title, memo_content)
+            st.success(f"저장 완료! ({result['updated_at']})")
+
+    with btn_col2:
+        if st.button("🗑️ 전체 지우기", use_container_width=True):
+            save_memo_to_file("", "")
+            st.session_state["memo_title_input"] = ""
+            st.session_state["memo_content_input"] = ""
+            st.rerun()
+
+    with btn_col3:
+        backup_text = f"[{memo_title}]\n\n{memo_content}" if memo_title else memo_content
+        st.download_button(
+            label="📥 내 컴퓨터에 .txt로 백업 다운로드",
+            data=backup_text.encode("utf-8"),
+            file_name="연구_한계점_메모.txt",
+            mime="text/plain",
+            use_container_width=True
+        )
+
+    if saved_data.get("updated_at"):
+        st.caption(f"마지막 저장 시각: {saved_data['updated_at']}")
+        
